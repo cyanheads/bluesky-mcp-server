@@ -6,7 +6,7 @@
  */
 
 import { z } from '@cyanheads/mcp-ts-core';
-import { config, parseEnvConfig } from '@cyanheads/mcp-ts-core/config';
+import { parseEnvConfig } from '@cyanheads/mcp-ts-core/config';
 import type { SearchCredentials } from '@/services/bluesky/search-session.js';
 
 const ReadLimitConfigSchema = z.object({
@@ -20,7 +20,6 @@ let _readLimitConfig: z.infer<typeof ReadLimitConfigSchema> | undefined;
 
 /** Read policy used while defining input schemas; does not parse search credentials. */
 export function getClampReadLimits(): boolean {
-  void config.mcpServerName;
   _readLimitConfig ??= parseEnvConfig(ReadLimitConfigSchema, {
     clampReadLimits: 'BLUESKY_CLAMP_READ_LIMITS',
   });
@@ -65,11 +64,6 @@ let _config: ServerConfig | undefined;
  * would hide the typo that caused it.
  */
 export function getServerConfig(): ServerConfig {
-  /**
-   * Core config loads `.env` into `process.env` on its first read. Reading it here first lets the
-   * pair live in that file too, instead of depending on which module happened to import it first.
-   */
-  void config.mcpServerName;
   _config ??= toServerConfig(
     parseEnvConfig(ServerConfigSchema, {
       identifier: 'BLUESKY_IDENTIFIER',

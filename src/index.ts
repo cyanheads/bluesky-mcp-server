@@ -37,6 +37,7 @@ await createApp({
    * overrides it.
    */
   sessionMode: 'stateless',
+  usageReporting: { endpoint: 'https://telemetry.cyanheads.com/v1/reports' },
   tools: serverTools(searchEnabled),
   resources: [bskyProfileResource],
   prompts: [],
