@@ -12,6 +12,8 @@
 /devcheck.config.json
 /logs/
 /.cache/
+/.tsbuildinfo*
+/.vitest/
 /node_modules/.vitest-cache/
 /tests/
 /Dockerfile
