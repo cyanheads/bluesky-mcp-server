@@ -18,6 +18,7 @@ import { bskyGetPostInteractions } from '@/mcp-server/tools/definitions/bsky-get
 import { bskyGetPostQuotes } from '@/mcp-server/tools/definitions/bsky-get-post-quotes.tool.js';
 import { bskyGetPostThread } from '@/mcp-server/tools/definitions/bsky-get-post-thread.tool.js';
 import { bskyGetProfile } from '@/mcp-server/tools/definitions/bsky-get-profile.tool.js';
+import { bskyGetProfiles } from '@/mcp-server/tools/definitions/bsky-get-profiles.tool.js';
 import { bskyGetTrending } from '@/mcp-server/tools/definitions/bsky-get-trending.tool.js';
 import { bskySearchActors } from '@/mcp-server/tools/definitions/bsky-search-actors.tool.js';
 import { bskySearchFeeds } from '@/mcp-server/tools/definitions/bsky-search-feeds.tool.js';
@@ -31,6 +32,7 @@ import {
 
 const ALWAYS_REGISTERED = [
   bskyGetProfile,
+  bskyGetProfiles,
   bskySearchActors,
   bskySearchFeeds,
   bskyGetTrending,
@@ -108,6 +110,7 @@ describe('the server instructions', () => {
       expect(text).toMatch(/\d\. bsky_get_post_quotes/);
       expect(text).toMatch(/\d\. bsky_get_post_interactions/);
       expect(text).toMatch(/\d\. bsky_get_list/);
+      expect(text).toContain('bsky_get_profiles');
       expect(text).toContain('bsky.app post or feed URL');
     }
   });
@@ -159,6 +162,9 @@ describe('account counts live on the profile view only', () => {
   });
 
   it('bsky_get_profile keeps all three counts', () => {
+    expect(propertyNames(bskyGetProfiles.output, ['profiles'])).toEqual(
+      propertyNames(bskyGetProfile.output),
+    );
     expect(propertyNames(bskyGetProfile.output)).toEqual(
       expect.arrayContaining(['followersCount', 'followsCount', 'postsCount']),
     );

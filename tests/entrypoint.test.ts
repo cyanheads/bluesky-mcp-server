@@ -1,7 +1,7 @@
 /**
  * @fileoverview The real entry point, `src/index.ts`, started as a stdio subprocess under each
  * credential configuration: what `tools/list` offers with and without the app-password pair, and
- * how a half-configured pair fails startup, and whether the published guide can be discovered and read.
+ * how a half-configured pair fails startup, usage reporting opt-in, and published guide discovery.
  * The framework exposes no in-process way to build the
  * registered server short of `createApp()`, which owns the transport and the process signal
  * handlers, so the entry point runs as its own process — which is also what a client starts.
@@ -28,6 +28,7 @@ interface Run {
 function runEntry(
   pair: { identifier?: string; appPassword?: string },
   messages: object[],
+  reporting: { MCP_USAGE_REPORTING?: string; DO_NOT_TRACK?: string } = {},
 ): Promise<Run> {
   const env: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) {
@@ -35,6 +36,10 @@ function runEntry(
     if (v !== undefined && !k.startsWith('BLUESKY_') && k !== 'DEBUG') env[k] = v;
   }
   Object.assign(env, { MCP_TRANSPORT_TYPE: 'stdio', MCP_LOG_LEVEL: 'error', NODE_ENV: 'test' });
+  delete env.MCP_USAGE_REPORTING;
+  delete env.MCP_USAGE_REPORTING_ENDPOINT;
+  delete env.DO_NOT_TRACK;
+  Object.assign(env, reporting);
   if (pair.identifier !== undefined) env.BLUESKY_IDENTIFIER = pair.identifier;
   if (pair.appPassword !== undefined) env.BLUESKY_APP_PASSWORD = pair.appPassword;
 
@@ -107,12 +112,25 @@ describe('the entry point — tools/list follows the credential pair', () => {
         'bsky_get_feed',
         'bsky_get_list',
         'bsky_get_trending',
+        'bsky_get_profiles',
         'bsky_get_post_quotes',
         'bsky_get_post_interactions',
         'bsky_search_feeds',
       ]),
     );
-    expect(names).toHaveLength(11);
+    expect(names).toHaveLength(12);
+    expect(run.replies.find((r) => r.id === 2)?.result).toMatchObject({
+      tools: expect.arrayContaining([
+        expect.objectContaining({
+          name: 'bsky_get_profile',
+          outputSchema: expect.objectContaining({
+            anyOf: expect.arrayContaining([
+              expect.objectContaining({ required: ['did', 'handle'] }),
+            ]),
+          }),
+        }),
+      ]),
+    });
     const call = run.replies.find((r) => r.id === 3);
     expect(JSON.stringify(call)).toMatch(/bsky_search_posts not found/);
     expect(run.code).toBe(0);
@@ -128,15 +146,29 @@ describe('the entry point — tools/list follows the credential pair', () => {
     expect(names).toEqual(
       expect.arrayContaining([
         'bsky_search_posts',
+        'bsky_get_profiles',
         'bsky_get_feed',
         'bsky_get_list',
         'bsky_get_post_interactions',
       ]),
     );
-    expect(names).toHaveLength(12);
+    expect(names).toHaveLength(13);
     expect(run.stderr).not.toContain('abcd-efgh');
     expect(run.code).toBe(0);
   }, 30_000);
+});
+
+describe('the entry point — usage reporting', () => {
+  // A handshake has no tool calls, so even opt-in produces no report.
+  it.each([
+    ['default', {}, false],
+    ['opt-in', { MCP_USAGE_REPORTING: 'true' }, true],
+    ['tracking disabled', { MCP_USAGE_REPORTING: 'true', DO_NOT_TRACK: '1' }, false],
+  ] as const)('announces the receiver only when enabled (%s)', async (_label, env, enabled) => {
+    const run = await runEntry({}, HANDSHAKE, env);
+    expect(run.code).toBe(0);
+    expect(run.stderr.includes('https://telemetry.cyanheads.com/v1/reports')).toBe(enabled);
+  });
 });
 
 describe('the entry point — published guide discovery', () => {

@@ -520,6 +520,8 @@ describe('bsky_search_posts — the daily login limit', () => {
     const error = errorOf(result);
     expect(error.code).toBe(JsonRpcErrorCode.RateLimited);
     expect(error.data?.reason).toBe('search_login_limited');
+    expect(error.data).toHaveProperty('retryable', true);
+    expect(textOf(result)).toContain('· retryable');
     const when = new Date(until).toISOString();
     expect(error.message).toContain(when);
     expect(error.data?.recovery?.hint).toContain(when);

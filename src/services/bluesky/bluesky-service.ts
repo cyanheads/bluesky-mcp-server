@@ -6,6 +6,7 @@
  * @module services/bluesky/bluesky-service
  */
 
+import { isDeepStrictEqual } from 'node:util';
 import { type Context, z } from '@cyanheads/mcp-ts-core';
 import {
   configurationError,
@@ -22,6 +23,8 @@ import { defaultIsTransient, fetchWithTimeout, withRetry } from '@cyanheads/mcp-
 import {
   ACTOR_REF_MESSAGE,
   ACTOR_REF_REGEX,
+  actorFromRef,
+  DOMAIN_REGEX,
   FEED_GENERATOR_COLLECTION,
   FEED_REF_MESSAGE,
   feedGeneratorUri,
@@ -46,6 +49,7 @@ import {
   StarterPackView,
 } from './collection-records.js';
 import type { PostFacet } from './post-facets.js';
+import { ProfileSchema } from './profile-view.js';
 import { type SearchCredentials, SearchSession } from './search-session.js';
 import type {
   ActorProfile,
@@ -59,7 +63,6 @@ import type {
   PostInteractionsResult,
   PostThreadResult,
   PostView,
-  ProfileLink,
   QuotedRecordKind,
   QuotesResult,
   SearchActorsResult,
@@ -355,6 +358,60 @@ function verificationState(v: RawVerificationState | undefined): VerificationSta
 function normalizeActorSummary({ verification, ...actor }: RawActorView): ActorSummary {
   const status = verificationStatus(verification);
   return { ...normalizeActor(actor), ...(status ? { verification: status } : {}) };
+}
+
+const DetailedProfile = ProfileSchema.omit({ pinnedPostUri: true }).extend({
+  pinnedPost: z.object({ uri: z.string() }).exactOptional(),
+});
+
+/** Keep the single lookup's sparse projection without weakening batch validation. */
+const SingleProfile = z
+  .record(z.string(), z.unknown())
+  .transform((row) => {
+    for (const key of [
+      'displayName',
+      'avatar',
+      'description',
+      'pronouns',
+      'website',
+      'createdAt',
+      'indexedAt',
+      'verification',
+    ]) {
+      if (row[key] === null) delete row[key];
+    }
+    for (const key of ['followersCount', 'followsCount', 'postsCount']) {
+      if (typeof row[key] !== 'number') delete row[key];
+    }
+    if (!Array.isArray(row.labels)) delete row.labels;
+    const pin = row.pinnedPost;
+    if (!pin || typeof pin !== 'object' || !('uri' in pin) || !pin.uri) delete row.pinnedPost;
+    return row;
+  })
+  .pipe(DetailedProfile);
+
+const ProfileBatch = z.object({
+  profiles: z.array(
+    DetailedProfile.extend({
+      did: z.string().regex(ACTOR_REF_REGEX).startsWith('did:'),
+      handle: z.string().regex(DOMAIN_REGEX),
+    }),
+  ),
+});
+
+function unknownProfileMatch(): McpError {
+  return serviceUnavailable(
+    'Bluesky returned profiles that cannot be matched to the requested actors unambiguously.',
+    { reason: 'profile_match_unknown' },
+  );
+}
+
+function normalizeProfile(raw: z.output<typeof DetailedProfile>): ActorProfile {
+  return {
+    ...normalizeActor(raw),
+    ...(raw.associated !== undefined ? { associated: raw.associated } : {}),
+    ...(raw.links !== undefined ? { links: raw.links } : {}),
+  };
 }
 
 function normalizeActor(r: RawActorView): ActorProfile {
@@ -1077,46 +1134,52 @@ export class BlueskyService {
 
   /** Fetch an actor's public profile. */
   async getProfile(actor: string, ctx: Context): Promise<ActorProfile> {
-    const raw = await this.get<
-      RawActorView & { links?: ProfileLink[]; associated?: ActorProfile['associated'] }
-    >('app.bsky.actor.getProfile', { actor }, ctx);
-    return {
-      ...normalizeActor(raw),
-      ...(raw.associated !== undefined
-        ? {
-            associated: {
-              ...(raw.associated.lists !== undefined ? { lists: raw.associated.lists } : {}),
-              ...(raw.associated.feedgens !== undefined
-                ? { feedgens: raw.associated.feedgens }
-                : {}),
-              ...(raw.associated.starterPacks !== undefined
-                ? { starterPacks: raw.associated.starterPacks }
-                : {}),
-              ...(raw.associated.labeler !== undefined ? { labeler: raw.associated.labeler } : {}),
-            },
-          }
-        : {}),
-      ...(raw.links !== undefined
-        ? {
-            links: raw.links.map((link) => ({
-              uri: link.uri,
-              cid: link.cid,
-              url: link.url,
-              ...(link.title !== undefined ? { title: link.title } : {}),
-              ...(link.icon !== undefined ? { icon: link.icon } : {}),
-              ...(link.labels !== undefined
-                ? {
-                    labels: link.labels.map((label) => ({
-                      val: label.val,
-                      ...(label.src !== undefined ? { src: label.src } : {}),
-                      ...(label.cts !== undefined ? { cts: label.cts } : {}),
-                    })),
-                  }
-                : {}),
-            })),
-          }
-        : {}),
-    };
+    const lexicon = 'app.bsky.actor.getProfile';
+    const raw = await this.get<unknown>(lexicon, { actor }, ctx, undefined, 45_000);
+    return normalizeProfile(parseResponse(SingleProfile, raw, lexicon));
+  }
+
+  /** Match by identity because Bluesky omits unavailable actors without placeholder rows. */
+  async getProfiles(refs: string[], ctx: Context) {
+    const lexicon = 'app.bsky.actor.getProfiles';
+    const requests = refs.map((ref) => ({ ref, actor: actorFromRef(ref) }));
+    const actors = requests.map(({ actor }) => actor);
+    const raw = await this.get<unknown>(lexicon, { actors }, ctx, undefined, 45_000);
+    const batch = parseResponse(ProfileBatch, raw, lexicon);
+    const profiles = new Map<string, ActorProfile>();
+    const notFound: string[] = [];
+    const rows = batch.profiles.map(normalizeProfile);
+    const remaining = new Set(rows);
+    for (const { ref, actor } of requests) {
+      const matches = rows.filter((p) =>
+        actor.startsWith('did:') ? p.did === actor : p.handle.toLowerCase() === actor.toLowerCase(),
+      );
+      const first = matches[0];
+      if (!first) {
+        notFound.push(ref);
+        continue;
+      }
+      // A renamed handle or conflicting details must not make the result depend on row order.
+      const selected = profiles.get(first.did) ?? first;
+      for (const match of matches) {
+        if (match === selected) continue;
+        if (
+          match.handle.toLowerCase() !== selected.handle.toLowerCase() ||
+          !isDeepStrictEqual({ ...match, handle: selected.handle }, selected)
+        ) {
+          throw unknownProfileMatch();
+        }
+      }
+      profiles.set(first.did, selected);
+      /**
+       * One returned row can satisfy both a handle and a DID. Surplus rows may be
+       * aliases, so don't claim an unmatched reference was omitted in that case.
+       */
+      const row = matches.find((p) => remaining.has(p));
+      if (row) remaining.delete(row);
+    }
+    if (remaining.size) throw unknownProfileMatch();
+    return { profiles: [...profiles.values()], notFound };
   }
 
   /**
@@ -1188,12 +1251,13 @@ export class BlueskyService {
       throw validationError(FEED_REF_MESSAGE);
     }
     const ref = record;
-    const authority = await this.resolveAuthority(ref.authority, ctx, () =>
-      notFound(
-        `No Bluesky account answers to the handle "${ref.authority}" in ${feedGeneratorUri(ref)}.`,
-        { reason: 'feed_not_found', feed: params.feed },
-      ),
-    );
+    const authority = await this.resolveAuthority(ref.authority, ctx, () => {
+      const feed = feedGeneratorUri(ref);
+      return notFound(`No Bluesky account answers to the handle "${ref.authority}" in ${feed}.`, {
+        reason: 'feed_not_found',
+        feed,
+      });
+    });
     const uri = feedGeneratorUri({ authority, rkey: ref.rkey });
     const raw = await this.get<{ feed: RawFeedItem[]; cursor?: string }>(
       'app.bsky.feed.getFeed',

@@ -18,13 +18,15 @@ export const TIMEOUT_MS = 15_000;
 export const USER_AGENT = `${config.mcpServerName}/${config.mcpServerVersion}`;
 
 /** Query parameters for an XRPC GET; undefined and empty values are left off the URL. */
-export type XrpcParams = Record<string, string | number | boolean | undefined>;
+export type XrpcParams = Record<string, string | string[] | number | boolean | undefined>;
 
 /** Build a full XRPC URL with query params. */
 export function xrpcUrl(base: string, lexicon: string, params: XrpcParams): string {
   const url = new URL(`${base}/xrpc/${lexicon}`);
   for (const [k, v] of Object.entries(params)) {
-    if (v !== undefined && v !== '') url.searchParams.set(k, String(v));
+    for (const value of Array.isArray(v) ? v : [v]) {
+      if (value !== undefined && value !== '') url.searchParams.append(k, String(value));
+    }
   }
   return url.toString();
 }
@@ -38,7 +40,7 @@ export const HTML_DOCUMENT = /^\s*<(!DOCTYPE\s+html|html[\s>])/i;
  * in the message are sufficient for diagnosing a refusal at the Bluesky edge.
  */
 export function withoutHtmlBody(err: McpError): McpError {
-  const data = err.data as Record<string, unknown> | undefined;
+  const { data } = err;
   if (typeof data?.body !== 'string' || !HTML_DOCUMENT.test(data.body)) return err;
   const { body: _body, responseBody: _responseBody, ...rest } = data;
   return new McpError(err.code, err.message, rest);
@@ -46,13 +48,17 @@ export function withoutHtmlBody(err: McpError): McpError {
 
 /** The XRPC error envelope a failed request carried, when its body was one. */
 export function xrpcError(err: McpError): { error?: string; message?: string } {
-  const body = (err.data as { body?: unknown } | undefined)?.body;
+  const body = err.data?.body ?? err.data?.responseBody;
   if (typeof body !== 'string') return {};
   try {
     const parsed: unknown = JSON.parse(body);
-    return parsed && typeof parsed === 'object'
-      ? (parsed as { error?: string; message?: string })
-      : {};
+    if (!parsed || typeof parsed !== 'object') return {};
+    return {
+      ...('error' in parsed && typeof parsed.error === 'string' ? { error: parsed.error } : {}),
+      ...('message' in parsed && typeof parsed.message === 'string'
+        ? { message: parsed.message }
+        : {}),
+    };
   } catch {
     return {};
   }
@@ -61,7 +67,7 @@ export function xrpcError(err: McpError): { error?: string; message?: string } {
 /** HTTP status of a failed upstream request; undefined for anything that never got one. */
 export function httpStatus(err: unknown): number | undefined {
   if (!(err instanceof McpError)) return;
-  const status = (err.data as { status?: unknown } | undefined)?.status;
+  const status = err.data?.status;
   return typeof status === 'number' ? status : undefined;
 }
 

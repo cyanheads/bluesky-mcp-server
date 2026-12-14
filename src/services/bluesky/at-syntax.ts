@@ -30,8 +30,11 @@ const RKEY = '[a-zA-Z0-9._~:-]{1,512}';
  */
 const URL_TAIL = '/?(?:[?#].*)?';
 
-/** @internal The bsky.app page for an account, up to the actor segment. */
-const PROFILE_URL = `https://bsky\\.app/profile/(?:${HANDLE}|${DID})`;
+/** The slash keeps the share-link prefix distinct from the bare handle bsky.app. */
+const SHARE_HOST = '(?:https://)?bsky\\.app/';
+const PROFILE_PATH = `${SHARE_HOST}profile/`;
+const STARTER_PACK_PATH = `${SHARE_HOST}starter-pack/`;
+const PROFILE_URL = `${PROFILE_PATH}(?:${HANDLE}|${DID})`;
 
 /** Collection NSID of a post record — the only collection `app.bsky.feed.getQuotes` answers for. */
 export const POST_COLLECTION = 'app.bsky.feed.post';
@@ -48,7 +51,7 @@ export const STARTER_PACK_COLLECTION = 'app.bsky.graph.starterpack';
 const COLLECTION_RKEY = `(?!\\.{1,2}(?:$|[/?#]))${RKEY}`;
 const LIST_AT_URI = `at://(?:${HANDLE}|${DID})/app\\.bsky\\.graph\\.list/${COLLECTION_RKEY}`;
 const LIST_URL = `${PROFILE_URL}/lists/${COLLECTION_RKEY}${URL_TAIL}`;
-const STARTER_PACK_URL = `https://bsky\\.app/starter-pack/(?:${HANDLE}|${DID})/${COLLECTION_RKEY}${URL_TAIL}`;
+const STARTER_PACK_URL = `${STARTER_PACK_PATH}(?:${HANDLE}|${DID})/${COLLECTION_RKEY}${URL_TAIL}`;
 
 /**
  * An actor as a caller may have it: a handle or DID, a handle with the leading `@` Bluesky shows it
@@ -124,10 +127,10 @@ const AT_URI_FORM = new RegExp(`^at://(${HANDLE}|${DID})/(${NSID})/(${RKEY})$`);
 
 /** @internal A bsky.app profile page, or a post, feed or list page below it. */
 const BSKY_APP_FORM = new RegExp(
-  `^https://bsky\\.app/profile/(${HANDLE}|${DID})(?:/(post|feed|lists)/(${RKEY}))?${URL_TAIL}$`,
+  `^${PROFILE_PATH}(${HANDLE}|${DID})(?:/(post|feed|lists)/(${RKEY}))?${URL_TAIL}$`,
 );
 const STARTER_PACK_FORM = new RegExp(
-  `^https://bsky\\.app/starter-pack/(${HANDLE}|${DID})/(${COLLECTION_RKEY})${URL_TAIL}$`,
+  `^${STARTER_PACK_PATH}(${HANDLE}|${DID})/(${COLLECTION_RKEY})${URL_TAIL}$`,
 );
 
 /** @internal The record collection each bsky.app page kind shows. */

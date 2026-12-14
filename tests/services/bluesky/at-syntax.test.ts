@@ -205,6 +205,62 @@ describe('the 0.4.0 differential', () => {
 
 const DID_BSKY = 'did:plc:z72i7hdynmk6r22z27h6tvur';
 
+const patterns = [
+  ACTOR_REF_REGEX,
+  AT_URI_REF_REGEX,
+  POST_URI_REF_REGEX,
+  FEED_REF_REGEX,
+  POST_FEED_REF_REGEX,
+  LIST_REF_REGEX,
+];
+
+const sharePages = [
+  ['profile/bsky.app', [ACTOR_REF_REGEX], 'bsky.app'],
+  [
+    'profile/bsky.app/post/A.B',
+    [AT_URI_REF_REGEX, POST_URI_REF_REGEX],
+    'at://bsky.app/app.bsky.feed.post/A.B',
+  ],
+  [
+    'profile/bsky.app/feed/news',
+    [FEED_REF_REGEX, POST_FEED_REF_REGEX],
+    'at://bsky.app/app.bsky.feed.generator/news',
+  ],
+  [
+    'profile/bsky.app/lists/news',
+    [POST_FEED_REF_REGEX, LIST_REF_REGEX],
+    'at://bsky.app/app.bsky.graph.list/news',
+  ],
+  ['starter-pack/bsky.app/y', [LIST_REF_REGEX], 'at://bsky.app/app.bsky.graph.starterpack/y'],
+] as const;
+
+describe('share links', () => {
+  it.each(['www.', 'https://www.', 'http://', '//', '@', 'https:', 'sub.'])(
+    'refuses the prefix %s on a bsky.app page',
+    (prefix) => {
+      const value = `${prefix}bsky.app/profile/bsky.app`;
+      expect(patterns.some((pattern) => pattern.test(value))).toBe(false);
+      expect(parseBlueskyRef(value)).toBeUndefined();
+    },
+  );
+
+  it.each(sharePages)('restricts %s to its own fields', (path, accepted, expected) => {
+    const rewrite = expected.startsWith('at://') ? atUriFromRef : actorFromRef;
+    for (const owner of ['bsky.app', DID_BSKY]) {
+      for (const scheme of ['https://', '']) {
+        for (const tail of ['', '/', '?ref=share', '#top', '/?a=1#b']) {
+          const value = `${scheme}bsky.app/${path.replace('bsky.app', owner)}${tail}`;
+          expect(
+            patterns.filter((pattern) => pattern.test(value)),
+            value,
+          ).toEqual(accepted);
+          expect(rewrite(value), value).toBe(expected.replace('bsky.app', owner));
+        }
+      }
+    }
+  });
+});
+
 describe('parseBlueskyRef', () => {
   it.each([
     ['bsky.app', { kind: 'actor', actor: 'bsky.app' }],
@@ -326,30 +382,32 @@ describe('the input patterns', () => {
     ['long line ending in a break', '[', '\n', false],
     ['line breaks throughout', '[\n', '', false],
   ] as const)(
-    'checks collection URL tails in linear CPU time for %s',
+    'checks share link tails in linear CPU time for %s',
     (_label, unit, suffix, valid) => {
-      const prefix = 'https://bsky.app/profile/bsky.app/lists/news?';
+      const links = sharePages.flatMap(([path, accepted, expected]) => {
+        const [, , authority, collection, rkey] = expected.split('/');
+        const ref = expected.startsWith('at://')
+          ? { kind: 'record', authority, collection, rkey }
+          : { kind: 'actor', actor: expected };
+        return ['https://', ''].map((scheme) => ({
+          prefix: `${scheme}bsky.app/${path}?`,
+          accepted,
+          ref,
+        }));
+      });
       const time = (size: number) => {
-        const value = prefix + unit.repeat(Math.ceil(size / unit.length)) + suffix;
+        const tail = unit.repeat(Math.ceil(size / unit.length)) + suffix;
+        const values = links.map(({ prefix }) => prefix + tail);
         const start = process.threadCpuUsage();
-        const matches = [
-          LIST_REF_REGEX.test(value),
-          POST_FEED_REF_REGEX.test(value),
+        const matches = values.map((value) => [
+          patterns.filter((pattern) => pattern.test(value)),
           parseBlueskyRef(value),
-        ];
-        const elapsed = process.threadCpuUsage(start);
-        expect(matches).toEqual([
-          valid,
-          valid,
-          valid
-            ? {
-                kind: 'record',
-                authority: 'bsky.app',
-                collection: 'app.bsky.graph.list',
-                rkey: 'news',
-              }
-            : undefined,
         ]);
+        const elapsed = process.threadCpuUsage(start);
+        for (const [index, { accepted, ref }] of links.entries()) {
+          expect(matches[index]?.[0]).toEqual(valid ? accepted : []);
+          expect(matches[index]?.[1]).toEqual(valid ? ref : undefined);
+        }
         return elapsed.user + elapsed.system;
       };
       const timings = [0, 1, 2].map(() => ({ small: time(5_000), large: time(320_000) }));

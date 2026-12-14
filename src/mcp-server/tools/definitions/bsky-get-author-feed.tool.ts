@@ -15,6 +15,7 @@ import { ACTOR_REF_MESSAGE, ACTOR_REF_REGEX, actorFromRef } from '@/services/blu
 import { getBlueskyService } from '@/services/bluesky/bluesky-service.js';
 import { FacetSchema } from '@/services/bluesky/post-facets.js';
 import type { AuthorFeedResult } from '@/services/bluesky/types.js';
+import { xrpcError } from '@/services/bluesky/xrpc.js';
 
 /**
  * Embed uses passthrough so the normalized union flows through structuredContent whole; the fields
@@ -355,12 +356,9 @@ export const bskyGetAuthorFeed = tool('bsky_get_author_feed', {
           ctx,
         );
       } catch (err) {
-        if (err instanceof McpError) {
-          const body = (err.data as { responseBody?: string } | undefined)?.responseBody ?? '';
-          if (
-            err.data &&
-            (body.includes('not found') || body.includes('Not Found') || body.includes('NotFound'))
-          ) {
+        if (err instanceof McpError && err.code === JsonRpcErrorCode.InvalidParams) {
+          const { error, message } = xrpcError(err);
+          if (error === 'InvalidRequest' && message === 'Profile not found') {
             throw ctx.fail('actor_not_found', `Actor not found: "${actor}"`);
           }
         }

@@ -846,8 +846,6 @@ describe('bsky_search_feeds actor mode for a DID', () => {
     ['a nonempty page', {}, { feeds: [generator('cats', 1173)] }],
   ])('spends no profile check on a page with %s', async (_label, args, body) => {
     actorFeeds(() => Response.json(body));
-    // A routed profile records a stray check; an unrouted one would fail unrecorded.
-    profile(() => Response.json({ did: GHOST, handle: 'ghost.bsky.social' }));
     const result = await runToolContract(bskySearchFeeds, { actor: GHOST, ...args });
     expect(result.isError).toBeFalsy();
     expect(

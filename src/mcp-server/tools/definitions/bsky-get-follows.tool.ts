@@ -21,6 +21,7 @@ import { clampReadLimit, composeNotices, readLimitSchema } from '@/mcp-server/to
 import { ACTOR_REF_MESSAGE, ACTOR_REF_REGEX, actorFromRef } from '@/services/bluesky/at-syntax.js';
 import { getBlueskyService } from '@/services/bluesky/bluesky-service.js';
 import type { GraphResult } from '@/services/bluesky/types.js';
+import { xrpcError } from '@/services/bluesky/xrpc.js';
 
 /** The two verification statuses a `profileView` carries, on the list entries and the subject alike. */
 const VerificationSchema = z
@@ -203,12 +204,9 @@ export const bskyGetFollows = tool('bsky_get_follows', {
           ? await getBlueskyService().getFollowers(params, ctx)
           : await getBlueskyService().getFollows(params, ctx);
     } catch (err) {
-      if (err instanceof McpError) {
-        const body = (err.data as { responseBody?: string } | undefined)?.responseBody ?? '';
-        if (
-          err.data &&
-          (body.includes('not found') || body.includes('Not Found') || body.includes('NotFound'))
-        ) {
+      if (err instanceof McpError && err.code === JsonRpcErrorCode.InvalidParams) {
+        const { error, message } = xrpcError(err);
+        if (error === 'InvalidRequest' && message === `Actor not found: ${actor}`) {
           throw ctx.fail('actor_not_found', `Actor not found: "${actor}"`);
         }
       }

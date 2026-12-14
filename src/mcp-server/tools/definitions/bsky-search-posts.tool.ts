@@ -267,6 +267,7 @@ export const bskySearchPosts = tool('bsky_search_posts', {
     'Search runs as the Bluesky account this server is configured with: posts from accounts in a ' +
     'block relationship with that account are left out, and such an omission looks the same as no match.',
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: true },
+  inputAliases: { q: 'query' },
   input: z.object({
     query: z
       .string()

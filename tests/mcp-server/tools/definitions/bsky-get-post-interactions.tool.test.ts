@@ -249,8 +249,9 @@ it('maps a malformed like cursor once with declared recovery and never checks ex
   });
   expect(errorOf(result)).toMatchObject({
     code: JsonRpcErrorCode.ValidationError,
-    data: { reason: 'invalid_cursor' },
+    data: { reason: 'invalid_cursor', retryable: false },
   });
+  expect(textOf(result)).toContain('not retryable');
   expect(textOf(result)).toContain(errorOf(result).data.recovery?.hint);
   expect(http.calls).toHaveLength(1);
 });

@@ -1,6 +1,6 @@
 # bluesky-mcp-server - Directory Structure
 
-Generated on: 2026-11-11 14:16:04
+Generated on: 2026-12-14 22:53:41
 
 ```text
 bluesky-mcp-server/
@@ -166,11 +166,13 @@ bluesky-mcp-server/
 │   │   │   │   ├── bsky-get-post-quotes.tool.ts
 │   │   │   │   ├── bsky-get-post-thread.tool.ts
 │   │   │   │   ├── bsky-get-profile.tool.ts
+│   │   │   │   ├── bsky-get-profiles.tool.ts
 │   │   │   │   ├── bsky-get-trending.tool.ts
 │   │   │   │   ├── bsky-search-actors.tool.ts
 │   │   │   │   ├── bsky-search-feeds.tool.ts
 │   │   │   │   └── bsky-search-posts.tool.ts
 │   │   │   ├── post-format.ts
+│   │   │   ├── profile-format.ts
 │   │   │   ├── read-limits.ts
 │   │   │   └── response-budget.ts
 │   │   └── server-surface.ts
@@ -179,7 +181,9 @@ bluesky-mcp-server/
 │   │       ├── at-syntax.ts
 │   │       ├── bluesky-service.ts
 │   │       ├── collection-records.ts
+│   │       ├── lookup-profile.ts
 │   │       ├── post-facets.ts
+│   │       ├── profile-view.ts
 │   │       ├── search-session.ts
 │   │       ├── types.ts
 │   │       └── xrpc.ts
@@ -217,6 +221,7 @@ bluesky-mcp-server/
 │   │   │   ├── markdown-escaping.test.ts
 │   │   │   ├── post-format.test.ts
 │   │   │   ├── profile-links.test.ts
+│   │   │   ├── profile-lookup.test.ts
 │   │   │   ├── quote-boundaries.test.ts
 │   │   │   ├── response-budget.characterization.test.ts
 │   │   │   ├── response-budget.paged.test.ts
@@ -258,6 +263,7 @@ bluesky-mcp-server/
 ├── server.json
 ├── tsconfig.build.json
 ├── tsconfig.json
+├── tsconfig.scripts.json
 └── vitest.config.ts
 ```
 

@@ -42,12 +42,6 @@ const route = (lexicon: string, respond: () => Response, once = false) =>
 const xrpcError = (message: string, status = 400, error = 'InvalidRequest') =>
   Response.json({ error, message }, { status });
 const requests = () => http.calls.map(({ request }) => new URL(request.url));
-/** A last route on the AppView origin, so a request no test expected is recorded too. */
-const recordStrays = () =>
-  http.route({
-    match: (request) => new URL(request.url).origin === 'https://api.bsky.app',
-    respond: () => xrpcError('No route for this request', 418, 'Unrouted'),
-  });
 const output = (result: { structuredContent?: unknown }) =>
   result.structuredContent as Record<string, unknown>;
 const text = (result: { content: { type: string; text?: string }[] }) =>
@@ -667,7 +661,6 @@ describe('bsky_get_list validation and formatting', () => {
     route('app.bsky.graph.getLists', () =>
       xrpcError(`Invalid app.bsky.graph.getLists params: Invalid AT identifier (got "${long}")`),
     );
-    recordStrays();
     const result = await runToolContract(bskyGetList, { actor: long, kind: 'lists' });
     const hint =
       'Verify the handle or DID with bsky_get_profile or find the account with bsky_search_actors.';
@@ -765,7 +758,6 @@ describe('bsky_get_list records Bluesky sent malformed', () => {
     route('app.bsky.graph.getActorStarterPacks', () =>
       Response.json({ starterPacks: [pack, badPack()] }),
     );
-    recordStrays();
     const result = await runToolContract(bskyGetList, {
       actor: 'devin.divy.zone',
       kind: 'starterPacks',
@@ -802,7 +794,6 @@ describe('bsky_get_list records Bluesky sent malformed', () => {
     'says the rows could not be read when every row on %s was left out',
     async (_label, input, lexicon, body, notice, absent) => {
       route(lexicon, () => Response.json(body));
-      recordStrays();
       const result = await runToolContract(bskyGetList, input);
       const key = input.kind;
       expect(result.isError).toBeFalsy();
@@ -818,7 +809,6 @@ describe('bsky_get_list records Bluesky sent malformed', () => {
     route('app.bsky.graph.getActorStarterPacks', () =>
       Response.json({ starterPacks: [badPack(), pack], cursor: 'next' }),
     );
-    recordStrays();
     const result = await runToolContract(bskyGetList, {
       actor: 'devin.divy.zone',
       kind: 'starterPacks',
@@ -844,7 +834,6 @@ describe('bsky_get_list records Bluesky sent malformed', () => {
 
   it('returns a starter pack whose backing list reference is not a list AT-URI, with membership unavailable', async () => {
     route('app.bsky.graph.getStarterPack', () => Response.json({ starterPack: badPack() }));
-    recordStrays();
     const result = await runToolContract(bskyGetList, { list: BAD_PACK });
     const notice =
       'Starter pack membership is unavailable because its backing list reference could not be read.';

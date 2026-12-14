@@ -1,19 +1,19 @@
 <div align="center">
   <h1>@cyanheads/bluesky-mcp-server</h1>
   <p><b>Search Bluesky posts and feeds; read profiles, threads, and trends. STDIO or Streamable HTTP.</b>
-  <div>12 Tools • 1 Profile Resource • 1 Guide</div>
+  <div>13 Tools • 1 Profile Resource • 1 Guide</div>
   </p>
 </div>
 
 <div align="center">
 
-[![Version](https://img.shields.io/badge/Version-0.8.1-blue.svg?style=flat-square)](./CHANGELOG.md) [![License](https://img.shields.io/badge/License-Apache%202.0-orange.svg?style=flat-square)](./LICENSE) [![Docker](https://img.shields.io/badge/Docker-ghcr.io-2496ED?style=flat-square&logo=docker&logoColor=white)](https://github.com/users/cyanheads/packages/container/package/bluesky-mcp-server) [![MCP SDK](https://img.shields.io/badge/MCP%20SDK-^2.4.0-green.svg?style=flat-square)](https://modelcontextprotocol.io/) [![npm](https://img.shields.io/npm/v/@cyanheads/bluesky-mcp-server?style=flat-square&logo=npm&logoColor=white)](https://www.npmjs.com/package/@cyanheads/bluesky-mcp-server) [![TypeScript](https://img.shields.io/badge/TypeScript-^7.0.2-3178C6.svg?style=flat-square)](https://www.typescriptlang.org/) [![Bun](https://img.shields.io/badge/Bun-v1.4.4-blueviolet.svg?style=flat-square)](https://bun.sh/)
+[![Version](https://img.shields.io/badge/Version-0.8.1-blue.svg?style=flat-square)](./CHANGELOG.md) [![License](https://img.shields.io/badge/License-Apache%202.0-orange.svg?style=flat-square)](./LICENSE) [![Docker](https://img.shields.io/badge/Docker-ghcr.io-2496ED?style=flat-square&logo=docker&logoColor=white)](https://github.com/users/cyanheads/packages/container/package/bluesky-mcp-server) [![MCP SDK](https://img.shields.io/badge/MCP%20SDK-^2.5.0-green.svg?style=flat-square)](https://modelcontextprotocol.io/) [![npm](https://img.shields.io/npm/v/@cyanheads/bluesky-mcp-server?style=flat-square&logo=npm&logoColor=white)](https://www.npmjs.com/package/@cyanheads/bluesky-mcp-server) [![TypeScript](https://img.shields.io/badge/TypeScript-^7.0.2-3178C6.svg?style=flat-square)](https://www.typescriptlang.org/) [![Bun](https://img.shields.io/badge/Bun-v1.4.4-blueviolet.svg?style=flat-square)](https://bun.sh/)
 
 </div>
 
 <div align="center">
 
-[![Install in Claude Desktop](https://img.shields.io/badge/Install_in-Claude_Desktop-D97757?style=for-the-badge&logo=anthropic&logoColor=white)](https://github.com/cyanheads/bluesky-mcp-server/releases/latest/download/bluesky-mcp-server.mcpb) [![Install in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=bluesky-mcp-server&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBjeWFuaGVhZHMvYmx1ZXNreS1tY3Atc2VydmVyIl19) [![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_Server-0098FF?style=for-the-badge&logo=visualstudiocode&logoColor=white)](https://vscode.dev/redirect?url=vscode:mcp/install?%7B%22name%22%3A%22bluesky-mcp-server%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40cyanheads%2Fbluesky-mcp-server%22%5D%7D)
+[![Install in Claude Desktop](https://img.shields.io/badge/Install_in-Claude_Desktop-D97757?style=for-the-badge&logo=anthropic&logoColor=white)](https://github.com/cyanheads/bluesky-mcp-server/releases/latest/download/bluesky-mcp-server.mcpb) [![Install in Codex](https://img.shields.io/badge/Install_in-Codex-000000?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48dGl0bGU%2BT3BlbkFJPC90aXRsZT48cGF0aCBmaWxsPSJ3aGl0ZSIgZD0iTTIyLjI4MTkgOS44MjExYTUuOTg0NyA1Ljk4NDcgMCAwIDAtLjUxNTctNC45MTA4IDYuMDQ2MiA2LjA0NjIgMCAwIDAtNi41MDk4LTIuOUE2LjA2NTEgNi4wNjUxIDAgMCAwIDQuOTgwNyA0LjE4MThhNS45ODQ3IDUuOTg0NyAwIDAgMC0zLjk5NzcgMi45IDYuMDQ2MiA2LjA0NjIgMCAwIDAgLjc0MjcgNy4wOTY2IDUuOTggNS45OCAwIDAgMCAuNTExIDQuOTEwNyA2LjA1MSA2LjA1MSAwIDAgMCA2LjUxNDYgMi45MDAxQTUuOTg0NyA1Ljk4NDcgMCAwIDAgMTMuMjU5OSAyNGE2LjA1NTcgNi4wNTU3IDAgMCAwIDUuNzcxOC00LjIwNTggNS45ODk0IDUuOTg5NCAwIDAgMCAzLjk5NzctMi45MDAxIDYuMDU1NyA2LjA1NTcgMCAwIDAtLjc0NzUtNy4wNzI5em0tOS4wMjIgMTIuNjA4MWE0LjQ3NTUgNC40NzU1IDAgMCAxLTIuODc2NC0xLjA0MDhsLjE0MTktLjA4MDQgNC43NzgzLTIuNzU4MmEuNzk0OC43OTQ4IDAgMCAwIC4zOTI3LS42ODEzdi02LjczNjlsMi4wMiAxLjE2ODZhLjA3MS4wNzEgMCAwIDEgLjAzOC4wNTJ2NS41ODI2YTQuNTA0IDQuNTA0IDAgMCAxLTQuNDk0NSA0LjQ5NDR6bS05LjY2MDctNC4xMjU0YTQuNDcwOCA0LjQ3MDggMCAwIDEtLjUzNDYtMy4wMTM3bC4xNDIuMDg1MiA0Ljc4MyAyLjc1ODJhLjc3MTIuNzcxMiAwIDAgMCAuNzgwNiAwbDUuODQyOC0zLjM2ODV2Mi4zMzI0YS4wODA0LjA4MDQgMCAwIDEtLjAzMzIuMDYxNUw5Ljc0IDE5Ljk1MDJhNC40OTkyIDQuNDk5MiAwIDAgMS02LjE0MDgtMS42NDY0ek0yLjM0MDggNy44OTU2YTQuNDg1IDQuNDg1IDAgMCAxIDIuMzY1NS0xLjk3MjhWMTEuNmEuNzY2NC43NjY0IDAgMCAwIC4zODc5LjY3NjVsNS44MTQ0IDMuMzU0My0yLjAyMDEgMS4xNjg1YS4wNzU3LjA3NTcgMCAwIDEtLjA3MSAwbC00LjgzMDMtMi43ODY1QTQuNTA0IDQuNTA0IDAgMCAxIDIuMzQwOCA3Ljg3MnptMTYuNTk2MyAzLjg1NThMMTMuMTAzOCA4LjM2NCAxNS4xMTkyIDcuMmEuMDc1Ny4wNzU3IDAgMCAxIC4wNzEgMGw0LjgzMDMgMi43OTEzYTQuNDk0NCA0LjQ5NDQgMCAwIDEtLjY3NjUgOC4xMDQydi01LjY3NzJhLjc5Ljc5IDAgMCAwLS40MDctLjY2N3ptMi4wMTA3LTMuMDIzMWwtLjE0Mi0uMDg1Mi00Ljc3MzUtMi43ODE4YS43NzU5Ljc3NTkgMCAwIDAtLjc4NTQgMEw5LjQwOSA5LjIyOTdWNi44OTc0YS4wNjYyLjA2NjIgMCAwIDEgLjAyODQtLjA2MTVsNC44MzAzLTIuNzg2NmE0LjQ5OTIgNC40OTkyIDAgMCAxIDYuNjgwMiA0LjY2ek04LjMwNjUgMTIuODYzbC0yLjAyLTEuMTYzOGEuMDgwNC4wODA0IDAgMCAxLS4wMzgtLjA1NjdWNi4wNzQyYTQuNDk5MiA0LjQ5OTIgMCAwIDEgNy4zNzU3LTMuNDUzN2wtLjE0Mi4wODA1TDguNzA0IDUuNDU5YS43OTQ4Ljc5NDggMCAwIDAtLjM5MjcuNjgxM3ptMS4wOTc2LTIuMzY1NGwyLjYwMi0xLjQ5OTggMi42MDY5IDEuNDk5OHYyLjk5OTRsLTIuNTk3NCAxLjQ5OTctMi42MDY3LTEuNDk5N1oiLz48L3N2Zz4%3D)](https://developers.openai.com/codex/mcp) [![Install in GitHub Copilot](https://img.shields.io/badge/Install_in-GitHub_Copilot-000000?style=for-the-badge&logo=githubcopilot&logoColor=white)](https://vscode.dev/redirect?url=vscode:mcp/install?%7B%22name%22%3A%22bluesky-mcp-server%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40cyanheads%2Fbluesky-mcp-server%22%5D%7D)
 
 [![Framework](https://img.shields.io/badge/Built%20on-@cyanheads/mcp--ts--core-67E8F9?style=flat-square)](https://www.npmjs.com/package/@cyanheads/mcp-ts-core)
 
@@ -29,7 +29,11 @@
 
 ## Overview
 
-Read Bluesky without an account: profiles, lists and starter packs, feed discovery by catalog search or by creator, trending topics and the feeds behind them, custom and author feeds, threads, and quote posts. Paste a bsky.app link or `@handle` anywhere one is asked for, and add an optional app password to unlock full-text post search.
+Read public Bluesky profiles, lists, starter packs, feeds, threads, quotes and trends without an account. Add an app password to unlock full-text post search.
+
+Paste a bsky.app share link with or without `https://` into the matching account, post, feed, list or starter-pack field. For example, `bsky.app/profile/bsky.app` and `@bsky.app` identify the same account. The post search `url` filter still takes an absolute URL.
+
+`bsky_get_profile` accepts `handle` as an alias for `actor`. The three search tools accept `q` for `query`. Send one spelling per field.
 
 ### Tools
 
@@ -37,6 +41,7 @@ Read Bluesky without an account: profiles, lists and starter packs, feed discove
 |:-----|:------------|
 | `bsky_search_posts` | Full-text search across public Bluesky posts, with author, mention, language, tag, domain, URL, date, and sort filters — offered only when an app password is configured |
 | `bsky_get_profile` | Fetch a Bluesky actor's public profile by handle or DID — the handle↔DID resolver |
+| `bsky_get_profiles` | Read up to 25 detailed profiles in one call and identify the requested accounts Bluesky omitted |
 | `bsky_get_feed` | Read a feed generator's posts or a list's posts and reposts by AT-URI or bsky.app URL |
 | `bsky_get_list` | Read list or starter-pack membership, or discover an account's lists and starter packs |
 | `bsky_get_author_feed` | A user's recent posts ordered newest-first, filterable by post type |
@@ -115,8 +120,17 @@ Post tools preserve optional rich-text `facets` separately from the original tex
 - Optional `associated` carries only supplied `lists`, `feedgens`, `starterPacks`, and `labeler`; zero counts, `labeler: false`, and an empty object stay distinct from absent metadata on both the tool and resource
 - `verification` carries Bluesky's full verification state — `verifiedStatus` and `trustedVerifierStatus` (`valid`, `invalid`, or `none`, passed through verbatim) and every verification a trusted verifier issued, with its issuer, validity, date, and record AT-URI; absent when Bluesky sent none
 - The bio renders as a markdown blockquote in `content[]`, since it's account-authored text that can carry its own markdown structure
-- `actor_not_found` when the handle doesn't resolve — resolve the handle with `bsky_search_actors` first
+- The tool and profile resource distinguish an unresolved handle (`actor_not_found`) from a suspended account (`account_suspended`) or a deactivated one (`account_deactivated`). Check spelling with `bsky_search_actors` for a missing profile. Retrying while Bluesky withholds a profile won't help
 - The primary handle↔DID resolver — use before tools that require a DID or AT-URI when only a handle is known
+
+---
+
+### `bsky_get_profiles` <sub>tool</sub>
+
+- Pass 1–25 account references in `actors`, for example `{"actors":["@bsky.app","bsky.app/profile/pfrazee.com"]}`. An invalid entry rejects the whole request and identifies its index
+- `profiles` contains the same detailed records as `bsky_get_profile`, in request order with one result per DID. Match by DID when joining back to a member list
+- `notFound` lists the original entries omitted by Bluesky. An omission alone gives no reason. Call `bsky_get_profile` on that entry for a diagnosis
+- If the request fails with `profile_match_unknown`, the returned identities could not be matched reliably. Read the accounts individually
 
 ---
 
@@ -173,9 +187,9 @@ Post tools preserve optional rich-text `facets` separately from the original tex
 
 ### `bsky_search_actors` <sub>tool</sub>
 
-- Returns ranked profiles with handle, DID, displayName, bio, and pronouns when set — no follower, following, or post counts and no `website`, which only `bsky_get_profile` returns
+- Returns ranked profiles with handle, DID, displayName, bio, and pronouns when set. For follower, following and post counts or a website, use `bsky_get_profile` or `bsky_get_profiles`
 - Account `createdAt` renders as **Joined** when supplied; moderation labels preserve `val` and optional labeler `src` and application timestamp `cts`
-- Each account carries its two verification statuses (`verification.verifiedStatus`, `verification.trustedVerifierStatus`) when Bluesky sent them, which tells a verified account from a look-alike handle; who issued the verification is on `bsky_get_profile`
+- Each account carries its two verification statuses (`verification.verifiedStatus`, `verification.trustedVerifierStatus`) when Bluesky sent them, which tells a verified account from a look-alike handle; both detailed profile tools include the issuers
 - Bio renders as a markdown blockquote in `content[]`, since it's account-authored text
 - Up to 100 results per call, paginated via cursor; pages often hold fewer than `limit` and still continue, and the last page carries no cursor
 - `invalid_cursor`, after one request, when Bluesky can't decode the cursor passed (it answers those with HTTP 400)
@@ -203,7 +217,7 @@ Post tools preserve optional rich-text `facets` separately from the original tex
 - Takes a handle or DID, also as `@handle` or the account's bsky.app page
 - Returns paginated profiles (handle, DID, displayName, bio, pronouns when set, verification statuses) plus the subject's own profile summary, which carries its statuses too
 - Optional account `createdAt` is retained on listed actors and the subject, rendered as **Joined**; listed actors' labels retain `val`, optional `src`, and optional `cts`
-- No follower, following, or post counts and no `website` on this view, for the list or the subject — resolve with `bsky_get_profile` when they matter
+- Use `bsky_get_profiles` for follower, following and post counts or websites for selected accounts, including the subject
 - Up to 100 per page, paginated via cursor. An empty page with a cursor remains resumable; an empty continuation page without one reports exhaustion
 - `actor_not_found` when the handle or DID doesn't resolve
 
@@ -221,8 +235,8 @@ Post tools preserve optional rich-text `facets` separately from the original tex
 ### `bsky://profile/{actor}` <sub>resource</sub>
 
 - Returns the same fields as `bsky_get_profile` in injectable-context form — displayName, handle, DID, bio, pronouns, website, ordered links, follower/following/post counts, selected `associated` counts and labeler status, avatar, moderation labels, pinned post AT-URI, full verification state
-- Addressable by handle or DID via `{actor}`, with or without a leading `@` (`bsky://profile/@bsky.app`)
-- `actor_not_found` when the handle doesn't resolve
+- Pass a handle, `@handle` or DID as `{actor}`. Encode a profile link as one path segment, e.g. `bsky://profile/bsky.app%2Fprofile%2Fbsky.app`
+- Returns the same missing, suspended and deactivated account errors as `bsky_get_profile`
 
 ## Features
 
@@ -230,7 +244,7 @@ Built on [`@cyanheads/mcp-ts-core`](https://github.com/cyanheads/mcp-ts-core): s
 
 Bluesky-specific:
 
-- Eleven of twelve tools read `api.bsky.app` without credentials; `bsky_search_posts` runs through an optional app-password session and is left out without one
+- Twelve of thirteen tools read `api.bsky.app` without credentials; `bsky_search_posts` runs through an optional app-password session and is left out without one
 - Shared links as input — `@handle` and a bsky.app profile URL wherever an account is asked for, and bsky.app post, feed, list, or starter-pack URLs in the matching reader, each rewritten to the handle, DID, or AT-URI it names before the request
 - Single `BlueskyService` wrapping the AT Protocol AppView, with a 15s per-request timeout, retry on transient upstream failures (up to 3 retries, 500ms base delay — never for a login, or for a failure already mapped to a tool error), and a versioned `User-Agent`
 - No HTML in any error — a block page from Bluesky's edge is dropped from the error data, leaving the status
@@ -241,7 +255,7 @@ Bluesky-specific:
 Agent-friendly output:
 
 - AT-URIs on every post — chain `bsky_search_feeds` or `bsky_get_trending` → `bsky_get_feed` → `bsky_get_post_thread` without extra steps
-- Verification on every account an agent picks or cites — post authors on all five post tools, actor search, and the follow graph carry Bluesky's `verifiedStatus` / `trustedVerifierStatus` on the author's DID line; `bsky_get_profile` adds who issued each verification
+- Verification on every account an agent picks or cites — post authors on all five post tools, actor search, and the follow graph carry Bluesky's `verifiedStatus` / `trustedVerifierStatus` on the author's DID line; both detailed profile tools add who issued each verification
 - Discriminated embed union — `type: "images" | "external" | "record" | "video" | "unknown"` lets callers branch on data instead of parsing `$type` strings; an unmapped lexicon type arrives as `unknown` with its raw `$type` rather than vanishing
 - Third-party text rendered as markdown blockquotes — post bodies, bios, alt text, and link-card text render as `>`-prefixed blockquotes in `content[]`, so a post's own heading or code fence never merges with the server's structure; values that render inline (display names, pronouns, topic names) have line breaks folded to spaces for the same reason. Inside both, the Markdown and raw HTML a CommonMark renderer would act on — emphasis, links, images, code, lists, headings, tags, entities — is escaped, so user text displays as written; URLs stay copyable and `structuredContent` carries every string unmodified. Each quote ends before the next line the server writes, so a rendering client never folds a post's counts or labels into it
 - Bounded truncation disclosure — thread and pagination shortfalls (`truncated`, `unreturnedReplies`, `parentChainTruncated`, `hitsTotal` at its 10,000 cap) are reported as bounds rather than measurements
@@ -378,8 +392,15 @@ This server requires no API keys. Everything below is optional.
 | `LOGS_DIR` | Directory for log files (Node.js only). Relative paths resolve against the server package. | `<server-package>/logs` |
 | `STORAGE_PROVIDER_TYPE` | Storage backend | `in-memory` |
 | `OTEL_ENABLED` | Enable [OpenTelemetry instrumentation](https://github.com/cyanheads/mcp-ts-core/tree/main/docs/telemetry) | `false` |
+| `MCP_USAGE_REPORTING` | **Off unless set to `true`.** Opt in to a daily summary of tool-call counts, failure types, and latency, sent to the server's author. Never includes argument values, results, or error messages. Respects `DO_NOT_TRACK`. See [Usage reports](#usage-reports). | unset (off) |
 
 See [`.env.example`](./.env.example) for the full list of optional overrides.
+
+### Usage reports
+
+Usage reports (telemetry) are **off by default**. Nothing is sent unless you set `MCP_USAGE_REPORTING=true`, and `DO_NOT_TRACK` is respected: any value other than `0`, `false`, `no`, or `off` keeps reports off.
+
+When on, the server sends a summary to `https://telemetry.cyanheads.com/v1/reports` once a day and at shutdown: tool-call counts, failure types, latency, the server and runtime versions, OS, and CPU architecture. It identifies the install only by a keyed hash of a random ID and never includes argument values, results, error messages, environment values, or hostnames. Set `MCP_USAGE_REPORTING_ENDPOINT` to use your own receiver. [Full report format](https://github.com/cyanheads/mcp-ts-core/blob/main/framework-skills/api-telemetry/SKILL.md#usage-reports).
 
 ### Post search
 
@@ -430,7 +451,7 @@ The Dockerfile defaults to HTTP transport, stateless session mode, and logs to `
 | `src/index.ts` | `createApp()` entry point — reads config, registers tools and resource, and inits the service. |
 | `src/config` | Read-limit policy and the optional app-password pair that enables post search. |
 | `src/services/bluesky` | AT Protocol HTTP client — public AppView reads, the app-password search session, retry, timeout, and `User-Agent`. |
-| `src/mcp-server/tools` | Tool definitions (`*.tool.ts`) — twelve read-only Bluesky tools. |
+| `src/mcp-server/tools` | Tool definitions (`*.tool.ts`) — thirteen read-only Bluesky tools. |
 | `src/mcp-server/resources` | Resource definitions (`*.resource.ts`) — `bsky://profile/{actor}`. |
 | `tests/` | Unit and integration tests mirroring `src/`. |
 

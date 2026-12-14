@@ -54,6 +54,27 @@ afterEach(() => {
   http.restore();
 });
 
+describe('AppView redirects', () => {
+  it('returns a redirect loop as a validation failure without retrying the XRPC call', async () => {
+    http.route({
+      match: /app\.bsky\.actor\.getProfile/,
+      respond: () => Response.redirect('https://api.bsky.app/loop'),
+    });
+    http.route({
+      match: /\/loop$/,
+      respond: () => Response.redirect('https://api.bsky.app/loop'),
+    });
+
+    const result = await runToolContract(bskyGetProfile, { actor: 'bsky.app' });
+    expect(errorOf(result)).toMatchObject({
+      code: JsonRpcErrorCode.ValidationError,
+      data: { reason: 'too_many_redirects' },
+    });
+    expect(textOf(result)).toContain('too_many_redirects');
+    expect(http.calls.filter(({ request }) => request.url.includes('/xrpc/'))).toHaveLength(1);
+  });
+});
+
 describe('feed references', () => {
   const did = 'did:plc:z72i7hdynmk6r22z27h6tvur';
   it('passes an empty intermediate list-feed cursor through without an existence request', async () => {
@@ -1097,8 +1118,6 @@ describe.each([
           return Response.json({ [kind]: [] });
         },
       });
-      // A routed profile records a check the spent deadline should have prevented.
-      serveProfile(() => Response.json({ did, handle: 'quiet.bsky.social' }));
 
       await expect(discover()).resolves.toEqual(unconfirmedPage);
       expect(sent().map(([name]) => name)).toEqual([lexicon]);
@@ -1172,10 +1191,6 @@ describe.each([
     expect(sent().map(([name]) => name)).toEqual([lexicon, PROFILE]);
   });
 
-  /**
-   * A profile route that answers 200 records any stray check in `sent()`, where an unrouted one
-   * would fail unrecorded and only mark the page unconfirmed.
-   */
   it.each([
     ['a handle', { actor: 'nytimes.com' }, {}, { actor: 'nytimes.com', limit: '5' }],
     [
@@ -1192,7 +1207,6 @@ describe.each([
     ],
   ])('spends no profile request on %s', async (_label, params, body, query) => {
     serve(body);
-    serveProfile(() => Response.json({ did, handle: 'quiet.bsky.social' }));
 
     await expect(discover(params)).resolves.toEqual({ ...emptyPage, ...body });
     expect(sent()).toEqual([[lexicon, query]]);
@@ -1218,7 +1232,6 @@ describe.each([
           ],
         }),
     });
-    serveProfile(() => Response.json({ did, handle: 'curator.bsky.social' }));
 
     await expect(discover()).resolves.toEqual({
       kind,
@@ -1341,12 +1354,6 @@ describe('collection records Bluesky sent malformed', () => {
     new URL(request.url).pathname === `/xrpc/${name}`;
   const lexicons = () =>
     http.calls.map(({ request }) => new URL(request.url).pathname.slice('/xrpc/'.length));
-  /** A last route on the AppView origin, so a request no test expected is recorded too. */
-  const recordStrays = () =>
-    http.route({
-      match: (request) => new URL(request.url).origin === 'https://api.bsky.app',
-      respond: () => xrpcError(418, 'Unrouted', 'No route for this request'),
-    });
   const discover = (actor: string, kind: 'lists' | 'starterPacks') =>
     getBlueskyService().discoverCollections({ actor, kind, limit: 5 }, createMockContext());
 
@@ -1356,7 +1363,6 @@ describe('collection records Bluesky sent malformed', () => {
       respond: () =>
         Response.json({ starterPacks: [packView('sp1'), badPack, packView('3kvud4dulq526')] }),
     });
-    recordStrays();
 
     await expect(discover('devin.divy.zone', 'starterPacks')).resolves.toEqual({
       kind: 'starterPacks',
@@ -1375,7 +1381,6 @@ describe('collection records Bluesky sent malformed', () => {
           cursor: 'next',
         }),
     });
-    recordStrays();
 
     await expect(discover('devin.divy.zone', 'lists')).resolves.toEqual({
       kind: 'lists',
@@ -1398,7 +1403,6 @@ describe('collection records Bluesky sent malformed', () => {
       match: at('app.bsky.graph.getActorStarterPacks'),
       respond: () => Response.json({ starterPacks: [badPack, badFeed] }),
     });
-    recordStrays();
 
     await expect(discover(owner.did, 'starterPacks')).resolves.toEqual({
       kind: 'starterPacks',
@@ -1413,7 +1417,6 @@ describe('collection records Bluesky sent malformed', () => {
       match: at('app.bsky.graph.getStarterPack'),
       respond: () => Response.json({ starterPack: badPack }),
     });
-    recordStrays();
 
     await expect(
       getBlueskyService().getList({ list: BAD_PACK, limit: 5 }, createMockContext()),

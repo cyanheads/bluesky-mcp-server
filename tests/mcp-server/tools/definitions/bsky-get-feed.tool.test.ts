@@ -498,6 +498,10 @@ describe('bsky_get_feed — upstream failures', () => {
     const error = errorOf(result);
     expect(error.code).toBe(code);
     expect(error.data?.reason).toBe(reason);
+    if (reason === 'feed_unavailable') {
+      expect(error.data).toHaveProperty('retryable', true);
+      expect(textOf(result)).toContain('· retryable');
+    }
     const declared = bskyGetFeed.errors?.find((e) => e.reason === reason)?.recovery;
     expect(error.data?.recovery?.hint).toBe(declared);
     expect(textOf(result)).toContain(declared ?? '');

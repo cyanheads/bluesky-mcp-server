@@ -4,7 +4,7 @@ description: Use bsky_* tools for topic research, account attribution, list or s
 license: Apache-2.0
 metadata:
   author: "cyanheads"
-  version: "1.2"
+  version: "1.3"
 ---
 
 ## Scope
@@ -16,7 +16,7 @@ Use these workflows to investigate public Bluesky discussion. The tools read pos
 Carry identifiers returned by the preceding call into the next one:
 
 - `bsky_search_actors` yields candidate handles and DIDs. Inspect the selected account with `bsky_get_profile` before attributing statements to a person known only by name.
-- `bsky_get_trending` and `bsky_search_feeds` yield `feedUri` values for `bsky_get_feed`. `bsky_search_feeds` takes exactly one of `query`, which searches the public feed catalog by name and description, or `actor`, which lists every feed that account created. Each row carries `likeCount`, so feeds can be compared by it.
+- `bsky_get_trending` and `bsky_search_feeds` yield `feedUri` values for `bsky_get_feed`. `bsky_search_feeds` takes exactly one of `query`, which searches the public feed catalog by name and description, or `actor`, which lists every feed that account created. Compare `likeCount` where supplied. A missing count tells you nothing about popularity.
 - `bsky_get_list` discovers an account's lists or starter packs and opens their returned record URIs. A starter pack has its own URI and a separate backing-list URI; use the list URI with `bsky_get_feed`, or follow one of the pack's feed-generator references.
 - Returned posts carry their own `uri` for `bsky_get_post_thread`, `bsky_get_post_quotes`, and `bsky_get_post_interactions`. A profile's `pinnedPostUri` is another entry point into a conversation.
 
@@ -39,6 +39,8 @@ Start from the user's evidence: a name leads through actor discovery and a selec
 **An account's statements.** Resolve the intended account, then read `bsky_get_author_feed`. Attribute original posts to their actual authors and describe reposts as reposts. When identity or verification matters, inspect `bsky_get_profile`; a discovery result is a candidate account, and the full profile carries verification issuances when available. Drill into a relevant post's conversation before summarizing a statement that depends on surrounding replies.
 
 **A curated group.** Use `bsky_get_list` to discover the account's lists or starter packs, then open the chosen record. Page membership before claiming to have examined the group; an upstream member count is not the number of accounts on the current page, and `totalReturned` counts only the current page. A page notice says whether to pass the cursor on or that the previous page was the last. An empty discovery page for a DID that carries the notice that Bluesky did not confirm the account exists does not show the account has no collections; check it with `bsky_get_profile`. If a pack reports unavailable membership, describe that gap rather than calling the group empty. Read recent activity through `bsky_get_feed` using the backing list's URI, and treat the pack's recommended generators as separate feeds. Membership and recent posting activity answer different questions.
+
+**Comparing accounts.** Collect member or author DIDs and pass them to `bsky_get_profiles` in groups of up to 25. Join the results by DID. Several references can name the same account, and Bluesky can omit profiles, so pairing rows by position can attribute a verification or follower count to the wrong person. Check individual `notFound` entries with `bsky_get_profile` before giving a reason for their absence.
 
 **Reactions to a post.** Read the target with `bsky_get_post_thread`, then use `bsky_get_post_quotes` for commentary that quotes it. Keep the target's statement separate from each reaction: quote results identify the target without repeating its text. Continue relevant reply branches and quote pages, and state which parts remain unread or unavailable rather than presenting the retrieved reactions as exhaustive.
 

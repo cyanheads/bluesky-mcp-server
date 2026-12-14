@@ -22,6 +22,7 @@ export const bskySearchFeeds = tool('bsky_search_feeds', {
   description:
     'Find feed generators without credentials, in one of two modes. query searches names and descriptions in the provider’s public feed catalog — not post text, and not every feed — through app.bsky.unspecced.getPopularFeedGenerators, an unstable upstream API that may change or become unavailable. actor lists every feed generator one account created, through app.bsky.feed.getActorFeeds. Pass exactly one. Both return feeds in provider order with generator AT-URIs, creator identities, and like counts; pass a feedUri to bsky_get_feed to read its posts. Continue with the returned opaque cursor and the same query or actor.',
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: true },
+  inputAliases: { q: 'query' },
   input: z.object({
     query: z
       .string()

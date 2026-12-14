@@ -82,6 +82,7 @@ export const bskySearchActors = tool('bsky_search_actors', {
     'Use before bsky_get_profile or bsky_get_author_feed when you have a name but not a confirmed ' +
     'handle. Supports cursor-based pagination for browsing beyond the first page of results.',
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: true },
+  inputAliases: { q: 'query' },
   input: z.object({
     query: z
       .string()

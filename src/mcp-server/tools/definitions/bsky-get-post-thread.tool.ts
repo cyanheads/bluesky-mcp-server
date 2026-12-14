@@ -36,6 +36,7 @@ import type {
   ThreadGateRule,
   ThreadPost,
 } from '@/services/bluesky/types.js';
+import { xrpcError } from '@/services/bluesky/xrpc.js';
 
 /**
  * Deepest reply tree `app.bsky.feed.getPostThread` will return, measured against the live
@@ -744,11 +745,11 @@ export const bskyGetPostThread = tool('bsky_get_post_thread', {
       );
     } catch (err) {
       if (err instanceof McpError) {
-        const body = (err.data as { responseBody?: string } | undefined)?.responseBody ?? '';
-        if (body.includes('Invalid at-uri')) {
+        const { error, message } = xrpcError(err);
+        if (error === 'InvalidRequest' && message?.includes('Invalid at-uri')) {
           throw ctx.fail('invalid_at_uri', `Bluesky rejected the AT-URI "${uri}".`);
         }
-        if (body.includes('NotFound') || body.includes('not found') || body.includes('Not Found')) {
+        if (error === 'NotFound') {
           throw ctx.fail('post_not_found', `Post not found: "${uri}"`);
         }
       }

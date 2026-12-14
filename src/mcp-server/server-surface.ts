@@ -14,6 +14,7 @@ import { bskyGetPostInteractions } from './tools/definitions/bsky-get-post-inter
 import { bskyGetPostQuotes } from './tools/definitions/bsky-get-post-quotes.tool.js';
 import { bskyGetPostThread } from './tools/definitions/bsky-get-post-thread.tool.js';
 import { bskyGetProfile } from './tools/definitions/bsky-get-profile.tool.js';
+import { bskyGetProfiles } from './tools/definitions/bsky-get-profiles.tool.js';
 import { bskyGetTrending } from './tools/definitions/bsky-get-trending.tool.js';
 import { bskySearchActors } from './tools/definitions/bsky-search-actors.tool.js';
 import { bskySearchFeeds } from './tools/definitions/bsky-search-feeds.tool.js';
@@ -23,6 +24,7 @@ import { bskySearchPosts } from './tools/definitions/bsky-search-posts.tool.js';
 export function serverTools(searchEnabled: boolean) {
   return [
     bskyGetProfile,
+    bskyGetProfiles,
     bskySearchActors,
     bskyGetTrending,
     bskySearchFeeds,
@@ -60,7 +62,7 @@ export function serverInstructions(searchEnabled: boolean): string {
       : []),
     'bsky_get_trending — discover what Bluesky is talking about right now; each trend carries the\n' +
       '   feedUri of the feed that collects its posts',
-    'bsky_search_feeds — search names and descriptions in the public feed catalog with query (not post text), or list every feed generator one account created with actor; each row carries likeCount, and a feedUri goes to bsky_get_feed. The upstream unspecced catalog API behind query is unstable and may change or become unavailable',
+    'bsky_search_feeds — search names and descriptions in the public feed catalog with query (not post text), or list every feed generator one account created with actor; rows carry likeCount when supplied, and a feedUri goes to bsky_get_feed. The upstream unspecced catalog API behind query is unstable and may change or become unavailable',
     'bsky_get_feed — read posts from a feed generator or a list by AT-URI or bsky.app URL',
     'bsky_get_list — open a list or starter pack from its URI or bsky.app URL, or discover an actor’s collections with kind lists or starterPacks. Follow a cursor even if that page was empty',
     'bsky_get_post_thread — read a conversation (AT-URI from any post\'s "uri" field); large threads\n' +
@@ -73,6 +75,7 @@ export function serverInstructions(searchEnabled: boolean): string {
       '   reaction to a post lives; the thread holds replies only',
     'bsky_get_post_interactions — list the accounts behind a post’s likes or reposts; account creation and like timestamps are distinct, and post counters can exceed retrievable interactions',
     'bsky_get_profile — resolve a handle or look up an account',
+    'bsky_get_profiles — fetch up to 25 accounts together. Use bsky_get_profile to check why an account was omitted',
   ];
   return (
     'Bluesky MCP Server — read-only access to Bluesky through the AT Protocol AppView.\n' +
@@ -82,7 +85,7 @@ export function serverInstructions(searchEnabled: boolean): string {
     '- DID: permanent identity key, e.g. "did:plc:z72i7hdynmk6r22z27h6tvur"\n' +
     '- AT-URI: record address, e.g. "at://did:plc:.../app.bsky.feed.post/rkey" for a post or\n' +
     '  "at://did:plc:.../app.bsky.feed.generator/rkey" for a feed\n' +
-    'Shared links work as-is: a bsky.app profile URL or "@handle" wherever an account is asked for,\n' +
+    'Shared bsky.app links work with or without https://. Use a bsky.app profile URL or "@handle" wherever an account is asked for,\n' +
     'and a bsky.app post or feed URL wherever that post or feed is. List and starter pack URLs work with bsky_get_list.\n\n' +
     'Reading the output: text Bluesky users wrote — post bodies, quoted-post bodies, profile bios,\n' +
     'image and video alt text, link-card titles and descriptions, feed names and descriptions, list and starter pack names and descriptions, and trend summaries — is rendered as a\n' +

@@ -18,6 +18,7 @@ import { bskyProfileResource } from '@/mcp-server/resources/definitions/bsky-pro
 import { bskyGetAuthorFeed } from '@/mcp-server/tools/definitions/bsky-get-author-feed.tool.js';
 import { bskyGetFeed } from '@/mcp-server/tools/definitions/bsky-get-feed.tool.js';
 import { bskyGetFollows } from '@/mcp-server/tools/definitions/bsky-get-follows.tool.js';
+import { bskyGetList } from '@/mcp-server/tools/definitions/bsky-get-list.tool.js';
 import { bskyGetPostInteractions } from '@/mcp-server/tools/definitions/bsky-get-post-interactions.tool.js';
 import { bskyGetPostQuotes } from '@/mcp-server/tools/definitions/bsky-get-post-quotes.tool.js';
 import { bskyGetPostThread } from '@/mcp-server/tools/definitions/bsky-get-post-thread.tool.js';
@@ -74,6 +75,72 @@ const postView = (rkey: string) => ({
 const graphBody = () =>
   Response.json({ follows: [], followers: [], subject: { did: DID, handle: 'bsky.app' } });
 
+describe('input aliases', () => {
+  const aliases = [
+    [bskyGetProfile, 'handle', 'actor', 'app.bsky.actor.getProfile', 'actor'],
+    [bskySearchActors, 'q', 'query', 'app.bsky.actor.searchActors', 'q'],
+    [bskySearchFeeds, 'q', 'query', 'app.bsky.unspecced.getPopularFeedGenerators', 'query'],
+    [bskySearchPosts, 'q', 'query', 'app.bsky.feed.searchPosts', 'q'],
+  ] as const;
+
+  it.each(aliases)('%s advertises only the canonical key', (tool, alias, key) => {
+    const { properties } = z.toJSONSchema(tool.input);
+    expect(properties).toHaveProperty(key);
+    expect(properties).not.toHaveProperty(alias);
+  });
+
+  it('rejects an ambiguous handle on post search before login', async () => {
+    const result = await runRawToolContract(bskySearchPosts, { query: 'sky', handle: 'bsky.app' });
+    expect(errorOf(result).data?.reason).toBe('invalid_arguments');
+    expect(textOf(result)).toContain('handle');
+    expect(http.calls).toHaveLength(0);
+  });
+
+  it.each(aliases)(
+    '%s sends the same request for either key',
+    async (tool, alias, key, endpoint, param) => {
+      http.route(
+        {
+          method: 'POST',
+          match: 'https://bsky.social/xrpc/com.atproto.server.createSession',
+          respond: () =>
+            Response.json({ accessJwt: 'a', refreshJwt: 'r', did: DID, handle: 'bsky.app' }),
+        },
+        {
+          match: (req) => new URL(req.url).pathname === `/xrpc/${endpoint}`,
+          respond: () =>
+            tool === bskyGetProfile
+              ? profileBody()
+              : Response.json({ actors: [], posts: [], feeds: [], cursor: 'next' }),
+        },
+      );
+      const value = key === 'actor' ? '@bsky.app' : 'science';
+      const result = await runRawToolContract(tool, { [alias]: value });
+      expect(result.isError).toBeFalsy();
+      expect(sentParam(endpoint, param)).toBe(key === 'actor' ? 'bsky.app' : 'science');
+      expect(structured(result)).toMatchObject(key === 'actor' ? { did: DID } : { cursor: 'next' });
+      expect(textOf(result)).toContain(key === 'actor' ? DID : 'next');
+      const canonical = await runRawToolContract(tool, { [key]: value });
+      expect(result.content).toEqual(canonical.content);
+      expect(result.structuredContent).toEqual(canonical.structuredContent);
+    },
+  );
+
+  it.each(aliases)('%s rejects competing keys with a hint', async (tool, alias, key) => {
+    const result = await runRawToolContract(tool, { [alias]: 'bsky.app', [key]: 'pfrazee.com' });
+    expect(errorOf(result).data?.reason).toBe('invalid_arguments');
+    expect(textOf(result)).toContain(`${alias} is an alias of ${key}`);
+    expect(http.calls).toHaveLength(0);
+  });
+
+  it('checks the feed search mode after alias resolution', async () => {
+    const result = await runRawToolContract(bskySearchFeeds, { q: 'science', actor: 'bsky.app' });
+    expect(errorOf(result).data?.reason).toBe('invalid_mode');
+    expect(textOf(result)).toContain('invalid_mode');
+    expect(http.calls).toHaveLength(0);
+  });
+});
+
 const ACTOR_FORMS = [
   ['a bare handle', 'bsky.app', 'bsky.app'],
   ['a DID', DID, DID],
@@ -82,6 +149,7 @@ const ACTOR_FORMS = [
   ['a profile URL with a trailing slash', 'https://bsky.app/profile/bsky.app/', 'bsky.app'],
   ['a profile URL with a query', 'https://bsky.app/profile/bsky.app?ref=share', 'bsky.app'],
   ['a profile URL with a DID', `https://bsky.app/profile/${DID}#x`, DID],
+  ['a profile link without a scheme', 'bsky.app/profile/bsky.app/?ref=share#x', 'bsky.app'],
 ] as const;
 
 describe('actor fields', () => {
@@ -133,44 +201,147 @@ describe('actor fields', () => {
         respond: () => Response.json({ posts: [], hitsTotal: 0 }),
       },
     );
-    await runToolContract(bskySearchPosts, { query: 'x', author_handle: actor });
+    await runToolContract(bskySearchPosts, {
+      query: 'x',
+      author_handle: actor,
+      mentions: 'bsky.app/profile/pfrazee.com',
+    });
     expect(sentParam('app.bsky.feed.searchPosts', 'author')).toBe(sent);
+    expect(sentParam('app.bsky.feed.searchPosts', 'mentions')).toBe('pfrazee.com');
   });
 
-  it('bsky://profile/{actor} reads @handle as the handle', async () => {
+  it('keeps the exact-link search filter absolute', async () => {
+    const result = await runToolContract(bskySearchPosts, {
+      query: 'x',
+      url: 'bsky.app/profile/bsky.app',
+    });
+    expect(errorOf(result).code).toBe(JsonRpcErrorCode.InvalidParams);
+    expect(http.calls).toHaveLength(0);
+  });
+
+  it.each(['@bsky.app', DID, 'did:web:a%3Ab', 'did:web:a%zz'])(
+    'preserves the literal resource parameter %s',
+    (actor) => {
+      expect(bskyProfileResource.params?.parse({ actor })).toEqual({ actor });
+    },
+  );
+
+  it.each([
+    ['@bsky.app', 'bsky.app'],
+    [encodeURIComponent('https://bsky.app/profile/bsky.app/?ref=x#top'), 'bsky.app'],
+    [encodeURIComponent('bsky.app/profile/bsky.app/?ref=x#top'), 'bsky.app'],
+    [encodeURIComponent('bsky.app/profile/did:web:a%3Ab'), 'did:web:a%3Ab'],
+  ])('bsky://profile/{actor} reads %s once', async (actor, sent) => {
     http.route({ match: /app\.bsky\.actor\.getProfile/, respond: profileBody });
-    const params = bskyProfileResource.params?.parse({ actor: '@bsky.app' });
+    const params = bskyProfileResource.params!.parse({ actor });
     const ctx = createMockContext({ errors: bskyProfileResource.errors });
-    await expect(
-      bskyProfileResource.handler(params as { actor: string }, ctx),
-    ).resolves.toMatchObject({
+    await expect(bskyProfileResource.handler(params, ctx)).resolves.toMatchObject({
       did: DID,
     });
-    expect(sentParam('app.bsky.actor.getProfile', 'actor')).toBe('bsky.app');
+    expect(sentParam('app.bsky.actor.getProfile', 'actor')).toBe(sent);
   });
 
-  it('actor_not_found names the handle, not the form it arrived in', async () => {
+  it.each([
+    encodeURIComponent(encodeURIComponent('bsky.app/profile/bsky.app')),
+    encodeURIComponent('bsky.app/profile/bsky.app/post/key'),
+    encodeURIComponent('www.bsky.app/profile/bsky.app'),
+    'bsky.app%2Fprofile%2Fbsky.app%ZZ',
+  ])('refuses invalid encoded resource parameter %s', (actor) => {
+    expect(() => bskyProfileResource.params?.parse({ actor })).toThrow('Must be a handle');
+  });
+
+  it.each(['https://', ''])('actor_not_found names the handle (%s)', async (scheme) => {
     http.route({
       match: /app\.bsky\.actor\.getProfile/,
       respond: () =>
         Response.json({ error: 'InvalidRequest', message: 'Profile not found' }, { status: 400 }),
     });
     const result = await runToolContract(bskyGetProfile, {
-      actor: 'https://bsky.app/profile/ghost.bsky.social/',
+      actor: `${scheme}bsky.app/profile/ghost.bsky.social/`,
     });
     expect(errorOf(result).data?.reason).toBe('actor_not_found');
     expect(errorOf(result).message).toBe('Actor not found: "ghost.bsky.social"');
+    expect(textOf(result)).toContain('ghost.bsky.social');
   });
 
   it.each([
     ['a post URL', `https://bsky.app/profile/bsky.app/post/${RKEY}`],
     ['@ before a URL', '@https://bsky.app/profile/bsky.app'],
     ['a www host', 'https://www.bsky.app/profile/bsky.app'],
+    ['a www host without a scheme', 'www.bsky.app/profile/bsky.app'],
+    ['a protocol-relative link', '//bsky.app/profile/bsky.app'],
+    ['@ before a host and path', '@bsky.app/profile/bsky.app'],
+    ['a post link without a scheme', `bsky.app/profile/bsky.app/post/${RKEY}`],
   ])('rejects %s before any request', async (_label, actor) => {
     const result = await runToolContract(bskyGetProfile, { actor });
     expect(errorOf(result).code).toBe(JsonRpcErrorCode.InvalidParams);
+    expect(textOf(result)).toContain('Must be a handle');
     expect(http.calls).toHaveLength(0);
   });
+});
+
+describe('missing entities in Bluesky responses', () => {
+  const actor = 'ghost.bsky.social';
+  const uri = `at://${DID}/app.bsky.feed.post/${RKEY}`;
+  const unavailable = { error: 'InvalidRequest', message: `Actor not found: ${actor}` };
+  const cases = [
+    [
+      'getFollowers',
+      bskyGetFollows,
+      { actor, direction: 'followers' },
+      unavailable,
+      'actor_not_found',
+    ],
+    [
+      'getFollows',
+      bskyGetFollows,
+      { actor, direction: 'following' },
+      unavailable,
+      'actor_not_found',
+    ],
+    [
+      'getAuthorFeed',
+      bskyGetAuthorFeed,
+      { actor },
+      { error: 'InvalidRequest', message: 'Profile not found' },
+      'actor_not_found',
+    ],
+    [
+      'getPostThread',
+      bskyGetPostThread,
+      { uri },
+      { error: 'NotFound', message: `Post not found: ${uri}` },
+      'post_not_found',
+    ],
+  ] as const;
+
+  it.each(cases)(
+    'recognizes the missing entity from %s',
+    async (_method, tool, args, envelope, reason) => {
+      http.route({ match: /app\.bsky\./, respond: () => Response.json(envelope, { status: 400 }) });
+      const result = await runRawToolContract(tool, args);
+      expect(errorOf(result).data?.reason).toBe(reason);
+      expect(textOf(result)).toContain(reason);
+    },
+  );
+
+  it.each(cases)(
+    'keeps unrelated errors from %s',
+    async (_method, tool, args, _envelope, reason) => {
+      http.route({
+        match: /app\.bsky\./,
+        respond: () =>
+          Response.json(
+            { error: 'Unknown', message: 'Invalid handle. Not Found' },
+            { status: 400 },
+          ),
+      });
+      const result = await runRawToolContract(tool, args);
+      expect(errorOf(result).code).toBe(JsonRpcErrorCode.InvalidParams);
+      expect(errorOf(result).data?.reason).toBeUndefined();
+      expect(textOf(result)).not.toContain(reason);
+    },
+  );
 });
 
 describe('bsky_get_post_thread uri', () => {
@@ -180,6 +351,7 @@ describe('bsky_get_post_thread uri', () => {
   it.each([
     ['a handle-authority AT-URI, unchanged', `at://bsky.app/app.bsky.feed.post/${RKEY}`],
     ['a post URL', `https://bsky.app/profile/bsky.app/post/${RKEY}`],
+    ['a post link without a scheme', `bsky.app/profile/bsky.app/post/${RKEY}`],
     ['a post URL with a trailing slash', `https://bsky.app/profile/bsky.app/post/${RKEY}/`],
     [
       'a post URL with a query and fragment',
@@ -194,14 +366,14 @@ describe('bsky_get_post_thread uri', () => {
     );
   });
 
-  it('post_not_found names the rewritten AT-URI', async () => {
+  it.each(['https://', ''])('post_not_found names the rewritten AT-URI (%s)', async (scheme) => {
     http.route({
       match: /app\.bsky\.feed\.getPostThread/,
       respond: () =>
         Response.json({ error: 'NotFound', message: 'Post not found' }, { status: 400 }),
     });
     const result = await runToolContract(bskyGetPostThread, {
-      uri: 'https://bsky.app/profile/bsky.app/post/3zzzzzzzzzzzz?x=1',
+      uri: `${scheme}bsky.app/profile/bsky.app/post/3zzzzzzzzzzzz?x=1`,
     });
     expect(errorOf(result).data?.reason).toBe('post_not_found');
     expect(errorOf(result).message).toBe(
@@ -224,7 +396,7 @@ describe('bsky_get_post_thread uri', () => {
 });
 
 describe('bsky_get_post_quotes uri', () => {
-  it('reads a post URL through the same parser, resolving its handle', async () => {
+  it.each(['https://', ''])('resolves a shared post handle (%s)', async (scheme) => {
     http.route(
       {
         match: /com\.atproto\.identity\.resolveHandle\?handle=bsky\.app$/,
@@ -236,7 +408,7 @@ describe('bsky_get_post_quotes uri', () => {
       },
     );
     const result = await runToolContract(bskyGetPostQuotes, {
-      uri: `https://bsky.app/profile/bsky.app/post/${RKEY}/?ref=x`,
+      uri: `${scheme}bsky.app/profile/bsky.app/post/${RKEY}/?ref=x`,
     });
     expect(result.isError).toBeFalsy();
     expect(sentParam('app.bsky.feed.getQuotes', 'uri')).toBe(
@@ -246,7 +418,12 @@ describe('bsky_get_post_quotes uri', () => {
 });
 
 describe('bsky_get_post_interactions uri', () => {
-  it.each(['likes', 'reposts'] as const)('resolves shared post URLs for %s', async (kind) => {
+  it.each([
+    ['likes', 'https://'],
+    ['reposts', 'https://'],
+    ['likes', ''],
+    ['reposts', ''],
+  ] as const)('resolves shared post URLs for %s (%s)', async (kind, scheme) => {
     http.route(
       {
         match: `https://api.bsky.app/xrpc/com.atproto.identity.resolveHandle?handle=bsky.app`,
@@ -274,7 +451,7 @@ describe('bsky_get_post_interactions uri', () => {
       },
     );
     const result = await runToolContract(bskyGetPostInteractions, {
-      uri: `https://bsky.app/profile/bsky.app/post/${RKEY}/?ref=x#part`,
+      uri: `${scheme}bsky.app/profile/bsky.app/post/${RKEY}/?ref=x#part`,
       kind,
     });
     expect(result.isError).toBeFalsy();
@@ -289,6 +466,7 @@ describe('bsky_get_feed URL tail', () => {
     ['a trailing slash', 'https://bsky.app/profile/bsky.app/feed/whats-hot/'],
     ['a query', 'https://bsky.app/profile/bsky.app/feed/whats-hot?ref=x'],
     ['a fragment', 'https://bsky.app/profile/bsky.app/feed/whats-hot#top'],
+    ['a query without a scheme', 'bsky.app/profile/bsky.app/feed/whats-hot?ref=x'],
   ])('drops %s', async (_label, feed) => {
     http.route(
       {
@@ -302,6 +480,88 @@ describe('bsky_get_feed URL tail', () => {
     expect(sentParam('app.bsky.feed.getFeed', 'feed')).toBe(
       `at://${DID}/app.bsky.feed.generator/whats-hot`,
     );
+  });
+});
+
+describe.each(['https://', ''])('shared feed and collection links (%s)', (scheme) => {
+  it('reports the generator URI on failure to resolve its owner', async () => {
+    http.route({
+      match: /com\.atproto\.identity\.resolveHandle/,
+      respond: () =>
+        Response.json(
+          { error: 'InvalidRequest', message: 'Unable to resolve handle' },
+          { status: 400 },
+        ),
+    });
+    const result = await runToolContract(bskyGetFeed, {
+      feed: `${scheme}bsky.app/profile/ghost.bsky.social/feed/news?ref=share`,
+    });
+    const uri = 'at://ghost.bsky.social/app.bsky.feed.generator/news';
+    expect(errorOf(result).data).toMatchObject({
+      reason: 'feed_not_found',
+      feed: uri,
+      recovery: { hint: expect.stringContaining('bsky_get_trending') },
+    });
+    expect(textOf(result)).toContain('bsky_get_trending');
+    expect(textOf(result)).toContain(uri);
+    expect(textOf(result)).toContain('feed_not_found');
+    expect(http.calls).toHaveLength(1);
+  });
+
+  it('uses the account in discovery and its empty-page notice', async () => {
+    http.route({
+      match: /app\.bsky\.graph\.getLists/,
+      respond: () => Response.json({ lists: [] }),
+    });
+    const result = await runToolContract(bskyGetList, {
+      actor: `${scheme}bsky.app/profile/bsky.app/`,
+      kind: 'lists',
+    });
+    expect(sentParam('app.bsky.graph.getLists', 'actor')).toBe('bsky.app');
+    expect(structured(result).notice).toContain('"bsky.app"');
+    expect(textOf(result)).toContain(String(structured(result).notice));
+  });
+
+  it('uses the list URI to read its feed', async () => {
+    http.route({
+      match: /app\.bsky\.feed\.getListFeed/,
+      respond: () => Response.json({ feed: [] }),
+    });
+    const result = await runToolContract(bskyGetFeed, {
+      feed: `${scheme}bsky.app/profile/${DID}/lists/news#top`,
+      cursor: 'end',
+    });
+    expect(sentParam('app.bsky.feed.getListFeed', 'list')).toBe(
+      `at://${DID}/app.bsky.graph.list/news`,
+    );
+    expect(structured(result).notice).toBe('No more posts in this feed traversal.');
+    expect(textOf(result)).toContain(String(structured(result).notice));
+  });
+
+  it.each(['list', 'pack'])('reads members of a %s', async (kind) => {
+    const creator = { did: DID, handle: 'bsky.app' };
+    const list = {
+      uri: `at://${DID}/app.bsky.graph.list/news`,
+      creator,
+      name: 'News',
+      purpose: 'app.bsky.graph.defs#curatelist',
+    };
+    const starterPack = {
+      uri: `at://${DID}/app.bsky.graph.starterpack/key`,
+      creator,
+      record: { name: 'Starter', list: list.uri },
+    };
+    http.route(
+      { match: /app\.bsky\.graph\.getStarterPack/, respond: () => Response.json({ starterPack }) },
+      { match: /app\.bsky\.graph\.getList/, respond: () => Response.json({ list, items: [] }) },
+    );
+    const path = kind === 'pack' ? `starter-pack/${DID}/key` : `profile/${DID}/lists/news`;
+    const result = await runToolContract(bskyGetList, { list: `${scheme}bsky.app/${path}/?ref=x` });
+    if (kind === 'pack')
+      expect(sentParam('app.bsky.graph.getStarterPack', 'starterPack')).toBe(starterPack.uri);
+    expect(sentParam('app.bsky.graph.getList', 'list')).toBe(list.uri);
+    expect(structured(result)).toMatchObject({ list, members: [] });
+    expect(textOf(result)).toContain(list.uri);
   });
 });
 
