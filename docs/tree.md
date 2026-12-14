@@ -1,6 +1,6 @@
 # bluesky-mcp-server - Directory Structure
 
-Generated on: 2026-12-14 22:53:41
+Generated on: 2026-12-14 23:16:12
 
 ```text
 bluesky-mcp-server/
@@ -32,6 +32,7 @@ bluesky-mcp-server/
 │   ├── 0.6.x/
 │   ├── 0.7.x/
 │   ├── 0.8.x/
+│   ├── 0.9.x/
 │   └── template.md
 ├── docs/
 │   ├── design.md
